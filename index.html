@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Password Strength Analyzer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0f0f11;
+      color: #e8e6e1;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 580px;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 500;
+      color: #e8e6e1;
+      margin-bottom: 0.25rem;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #888780;
+      margin-bottom: 1.75rem;
+    }
+
+    .input-row {
+      display: flex;
+      border: 0.5px solid #3a3a38;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #1a1a1c;
+    }
+
+    #pwInput {
+      flex: 1;
+      border: none;
+      outline: none;
+      padding: 13px 16px;
+      font-size: 16px;
+      font-family: 'Courier New', monospace;
+      background: transparent;
+      color: #e8e6e1;
+      letter-spacing: 0.04em;
+    }
+
+    #pwInput::placeholder { color: #555553; }
+
+    #toggleBtn {
+      padding: 0 16px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      color: #888780;
+      font-size: 12px;
+      border-left: 0.5px solid #2c2c2a;
+      font-family: inherit;
+      transition: color 0.15s;
+    }
+
+    #toggleBtn:hover { color: #e8e6e1; }
+
+    .meter-row {
+      display: flex;
+      gap: 4px;
+      margin-top: 12px;
+    }
+
+    .seg {
+      flex: 1;
+      height: 4px;
+      border-radius: 2px;
+      background: #2c2c2a;
+      transition: background 0.3s ease;
+    }
+
+    .label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+    }
+
+    #strengthLabel {
+      font-size: 13px;
+      font-weight: 500;
+      transition: color 0.3s;
+      color: #555553;
+    }
+
+    #entropyLabel {
+      font-size: 12px;
+      color: #555553;
+      font-family: 'Courier New', monospace;
+    }
+
+    #detail { display: none; }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 1.25rem;
+    }
+
+    .card {
+      background: #1a1a1c;
+      border-radius: 8px;
+      padding: 10px 12px;
+      border: 0.5px solid #2c2c2a;
+    }
+
+    .card-label {
+      font-size: 10px;
+      color: #555553;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin-bottom: 5px;
+    }
+
+    .card-val {
+      font-size: 15px;
+      font-weight: 500;
+      color: #e8e6e1;
+    }
+
+    .checks {
+      margin-top: 1.25rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13px;
+      color: #888780;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: #2c2c2a;
+      transition: background 0.3s;
+    }
+
+    .tips {
+      margin-top: 1.25rem;
+      border-top: 0.5px solid #2c2c2a;
+      padding-top: 1rem;
+    }
+
+    .tips-title {
+      font-size: 11px;
+      font-weight: 500;
+      color: #555553;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin-bottom: 8px;
+    }
+
+    .tip {
+      font-size: 13px;
+      color: #888780;
+      padding: 3px 0;
+      padding-left: 14px;
+      position: relative;
+    }
+
+    .tip::before {
+      content: '–';
+      position: absolute;
+      left: 0;
+      color: #444441;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 2rem 0;
+      color: #555553;
+      font-size: 14px;
+    }
+
+    @media (max-width: 480px) {
+      .cards { grid-template-columns: repeat(2, 1fr); }
+      .checks { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Password Strength Analyzer</h1>
+  <p class="subtitle">All analysis runs locally — your password never leaves this page.</p>
+
+  <div class="input-row">
+    <input id="pwInput" type="password" placeholder="enter a password to analyze" autocomplete="off" spellcheck="false">
+    <button id="toggleBtn" onclick="toggleVis()">show</button>
+  </div>
+
+  <div class="meter-row">
+    <div class="seg" id="s1"></div>
+    <div class="seg" id="s2"></div>
+    <div class="seg" id="s3"></div>
+    <div class="seg" id="s4"></div>
+    <div class="seg" id="s5"></div>
+  </div>
+
+  <div class="label-row">
+    <span id="strengthLabel">no password</span>
+    <span id="entropyLabel"></span>
+  </div>
+
+  <div id="detail">
+    <div class="cards">
+      <div class="card"><div class="card-label">length</div><div class="card-val" id="cLen">—</div></div>
+      <div class="card"><div class="card-label">char pool</div><div class="card-val" id="cPool">—</div></div>
+      <div class="card"><div class="card-label">crack time</div><div class="card-val" id="cCrack">—</div></div>
+      <div class="card"><div class="card-label">guesses</div><div class="card-val" id="cGuesses">—</div></div>
+    </div>
+
+    <div class="checks">
+      <div class="check"><div class="dot" id="dLen"></div><span>12+ characters</span></div>
+      <div class="check"><div class="dot" id="dUpper"></div><span>uppercase letters</span></div>
+      <div class="check"><div class="dot" id="dLower"></div><span>lowercase letters</span></div>
+      <div class="check"><div class="dot" id="dNum"></div><span>numbers</span></div>
+      <div class="check"><div class="dot" id="dSym"></div><span>symbols</span></div>
+      <div class="check"><div class="dot" id="dNoRepeat"></div><span>no repeated chars</span></div>
+      <div class="check"><div class="dot" id="dNoSeq"></div><span>no sequences</span></div>
+      <div class="check"><div class="dot" id="dNoCommon"></div><span>not a common word</span></div>
+    </div>
+
+    <div class="tips" id="tipsSection" style="display:none;">
+      <div class="tips-title">suggestions</div>
+      <div id="tipsList"></div>
+    </div>
+  </div>
+
+  <div class="empty" id="emptyState">type a password above to analyze its strength</div>
+</div>
+
+<script>
+  const COMMON = [
+    'password','123456','qwerty','abc123','letmein','monkey','master',
+    'dragon','iloveyou','welcome','admin','login','pass','test','hello',
+    'shadow','sunshine','princess','football','baseball','soccer','hockey',
+    'trustno1','superman','batman','password1','123456789','12345678'
+  ];
+
+  const COLORS = { 1:'#E24B4A', 2:'#EF9F27', 3:'#BA7517', 4:'#639922', 5:'#1D9E75' };
+  const LABELS = ['','very weak','weak','fair','strong','very strong'];
+
+  function charPool(pw) {
+    let pool = 0;
+    if (/[a-z]/.test(pw)) pool += 26;
+    if (/[A-Z]/.test(pw)) pool += 26;
+    if (/[0-9]/.test(pw)) pool += 10;
+    if (/[^a-zA-Z0-9]/.test(pw)) pool += 32;
+    return pool;
+  }
+
+  function hasSequence(pw) {
+    const s = pw.toLowerCase();
+    for (let i = 0; i < s.length - 2; i++) {
+      const a = s.charCodeAt(i), b = s.charCodeAt(i+1), c = s.charCodeAt(i+2);
+      if (b - a === 1 && c - b === 1) return true;
+      if (a - b === 1 && b - c === 1) return true;
+    }
+    const rows = ['qwertyuiop','asdfghjkl','zxcvbnm'];
+    for (const row of rows) {
+      for (let i = 0; i < row.length - 2; i++) {
+        if (s.includes(row.slice(i, i+3))) return true;
+      }
+    }
+    return false;
+  }
+
+  function hasRepeats(pw) {
+    return /(.)\1{2,}/.test(pw);
+  }
+
+  function isCommon(pw) {
+    const lower = pw.toLowerCase();
+    return COMMON.includes(lower) || COMMON.some(c => lower.includes(c) && pw.length <= c.length + 4);
+  }
+
+  function crackTime(guesses) {
+    const secs = guesses / 1e10 / 2;
+    if (secs < 1)          return 'instant';
+    if (secs < 60)         return Math.round(secs) + ' sec';
+    if (secs < 3600)       return Math.round(secs / 60) + ' min';
+    if (secs < 86400)      return Math.round(secs / 3600) + ' hours';
+    if (secs < 2592000)    return Math.round(secs / 86400) + ' days';
+    if (secs < 31536000)   return Math.round(secs / 2592000) + ' months';
+    if (secs < 3153600000) return Math.round(secs / 31536000) + ' years';
+    return Math.round(secs / 3153600000) + 'B+ years';
+  }
+
+  function fmtGuesses(g) {
+    if (g < 1e3)  return Math.round(g).toString();
+    if (g < 1e6)  return (g / 1e3).toFixed(1) + 'K';
+    if (g < 1e9)  return (g / 1e6).toFixed(1) + 'M';
+    if (g < 1e12) return (g / 1e9).toFixed(1) + 'B';
+    if (g < 1e15) return (g / 1e12).toFixed(1) + 'T';
+    return '>1 quadrillion';
+  }
+
+  function analyze(pw) {
+    const pool = charPool(pw);
+    const entropy = pw.length * Math.log2(pool || 1);
+    const guesses = Math.pow(2, entropy);
+
+    const hasUpper   = /[A-Z]/.test(pw);
+    const hasLower   = /[a-z]/.test(pw);
+    const hasNum     = /[0-9]/.test(pw);
+    const hasSym     = /[^a-zA-Z0-9]/.test(pw);
+    const longEnough = pw.length >= 12;
+    const noRepeats  = !hasRepeats(pw);
+    const noSeq      = !hasSequence(pw);
+    const noCommon   = !isCommon(pw);
+
+    let score = 0;
+    if (pw.length >= 8)  score++;
+    if (pw.length >= 12) score++;
+    if (pw.length >= 16) score++;
+    if (hasUpper && hasLower) score++;
+    if (hasNum)  score++;
+    if (hasSym)  score++;
+    if (noRepeats) score += 0.5;
+    if (noSeq)     score += 0.5;
+    if (noCommon)  score++;
+    if (!noCommon) score -= 3;
+
+    score = Math.max(1, Math.min(5, Math.round(score)));
+    if (pw.length < 6) score = 1;
+
+    const tips = [];
+    if (!longEnough) tips.push('use 12 or more characters');
+    if (!hasUpper)   tips.push('add uppercase letters (A–Z)');
+    if (!hasLower)   tips.push('add lowercase letters (a–z)');
+    if (!hasNum)     tips.push('include numbers (0–9)');
+    if (!hasSym)     tips.push('add symbols like !@#$%^&*');
+    if (!noRepeats)  tips.push('avoid repeating the same character 3+ times');
+    if (!noSeq)      tips.push('avoid keyboard sequences like "abc" or "qwe"');
+    if (!noCommon)   tips.push('avoid common words or patterns');
+
+    return {
+      score,
+      entropy: Math.round(entropy),
+      pool,
+      guesses,
+      crackT: crackTime(guesses),
+      guessesStr: fmtGuesses(guesses),
+      checks: { longEnough, hasUpper, hasLower, hasNum, hasSym, noRepeats, noSeq, noCommon },
+      tips
+    };
+  }
+
+  function dotColor(pass) {
+    return pass ? '#639922' : '#2c2c2a';
+  }
+
+  function update() {
+    const pw = document.getElementById('pwInput').value;
+    const empty  = document.getElementById('emptyState');
+    const detail = document.getElementById('detail');
+
+    if (!pw) {
+      empty.style.display = 'block';
+      detail.style.display = 'none';
+      document.getElementById('strengthLabel').textContent = 'no password';
+      document.getElementById('strengthLabel').style.color = '#555553';
+      document.getElementById('entropyLabel').textContent = '';
+      for (let i = 1; i <= 5; i++) document.getElementById('s'+i).style.background = '#2c2c2a';
+      return;
+    }
+
+    const r = analyze(pw);
+    empty.style.display = 'none';
+    detail.style.display = 'block';
+
+    const col = COLORS[r.score];
+    for (let i = 1; i <= 5; i++) {
+      document.getElementById('s'+i).style.background = i <= r.score ? col : '#2c2c2a';
+    }
+
+    document.getElementById('strengthLabel').textContent = LABELS[r.score];
+    document.getElementById('strengthLabel').style.color = col;
+    document.getElementById('entropyLabel').textContent = r.entropy + ' bits';
+
+    document.getElementById('cLen').textContent    = pw.length;
+    document.getElementById('cPool').textContent   = r.pool;
+    document.getElementById('cCrack').textContent  = r.crackT;
+    document.getElementById('cGuesses').textContent = r.guessesStr;
+
+    const c = r.checks;
+    document.getElementById('dLen').style.background      = dotColor(c.longEnough);
+    document.getElementById('dUpper').style.background    = dotColor(c.hasUpper);
+    document.getElementById('dLower').style.background    = dotColor(c.hasLower);
+    document.getElementById('dNum').style.background      = dotColor(c.hasNum);
+    document.getElementById('dSym').style.background      = dotColor(c.hasSym);
+    document.getElementById('dNoRepeat').style.background = dotColor(c.noRepeats);
+    document.getElementById('dNoSeq').style.background    = dotColor(c.noSeq);
+    document.getElementById('dNoCommon').style.background = dotColor(c.noCommon);
+
+    const tipsSection = document.getElementById('tipsSection');
+    const tipsList    = document.getElementById('tipsList');
+    if (r.tips.length > 0) {
+      tipsSection.style.display = 'block';
+      tipsList.innerHTML = r.tips.map(t => `<div class="tip">${t}</div>`).join('');
+    } else {
+      tipsSection.style.display = 'none';
+    }
+  }
+
+  function toggleVis() {
+    const inp = document.getElementById('pwInput');
+    const btn = document.getElementById('toggleBtn');
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+    btn.textContent = inp.type === 'password' ? 'show' : 'hide';
+  }
+
+  document.getElementById('pwInput').addEventListener('input', update);
+</script>
+</body>
+</html>
